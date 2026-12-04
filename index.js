@@ -16,16 +16,21 @@ app.get('/', (req, res) => {
 // 1. Consultar saldo (reemplaza el nodo "Obtener dias libres")
 app.get('/dias-libres/:email', async (req, res) => {
   try {
+    const email = decodeURIComponent(req.params.email).trim();
     const { rows } = await pool.query(
-      'SELECT id, email, vacation_days, sick_days FROM dias_libres WHERE email = $1',
-      [req.params.email]
+      'SELECT * FROM dias_libres WHERE LOWER(email) = LOWER($1)',
+      [email]
     );
     if (!rows.length) {
       return res.status(404).json({ error: 'Empleado no encontrado' });
     }
     res.json(rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Error en GET /dias-libres/:email:', err);
+    res.status(500).json({
+      error: err.message || err.code || 'Error al consultar dias_libres',
+      code: err.code || null
+    });
   }
 });
 
@@ -34,15 +39,19 @@ app.post('/dias-libres/descontar', async (req, res) => {
   const { email, daysRequested } = req.body;
   try {
     const { rows } = await pool.query(
-      'UPDATE dias_libres SET vacation_days = vacation_days - $1 WHERE email = $2 RETURNING *',
-      [Number(daysRequested), email]
+      'UPDATE dias_libres SET vacation_days = vacation_days - $1 WHERE LOWER(email) = LOWER($2) RETURNING *',
+      [Number(daysRequested), String(email).trim()]
     );
     if (!rows.length) {
       return res.status(404).json({ error: 'Empleado no encontrado' });
     }
     res.json(rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Error en POST /dias-libres/descontar:', err);
+    res.status(500).json({
+      error: err.message || err.code || 'Error al descontar días',
+      code: err.code || null
+    });
   }
 });
 
